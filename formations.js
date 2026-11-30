@@ -553,6 +553,21 @@ function renderFEtudiantes(){
     </nav>`;
   }
   if(e){
+    const inscriptions=DB.formations.etudiantes.filter(x=>
+      (x.eleveLieeId||x.id)===(e.eleveLieeId||e.id)
+    );
+    html+=`<div class="f-session-back" aria-label="Formations de l’élève">
+      ${inscriptions.length>1 ? inscriptions.map(inscription=>{
+        const label=getLabelFormation(inscription.formationTypeNormalise||inscription.formation)||'Formation à préciser';
+        const dates=informationsSessionFormation(inscription);
+        return `<button type="button" class="btn ${inscription.id===e.id?'bd':'bg'}"
+          aria-current="${inscription.id===e.id?'true':'false'}"
+          data-eleve="${esc(encodeURIComponent(inscription.id))}"
+          onclick="openEtudiante(decodeURIComponent(this.dataset.eleve))">${esc(label)} · ${esc(libelleDatesSessionFormation(dates))}</button>`;
+      }).join('') : ''}
+      <button type="button" class="btn bg" data-eleve="${esc(encodeURIComponent(e.id))}"
+        onclick="openEtudianteModal(null,decodeURIComponent(this.dataset.eleve))">+ Ajouter une formation</button>
+    </div>`;
     html+=renderFicheEtudianteFormation(e,new Date());
   }else if(session){
     html+=`<div class="f-student-list">${session.etudiantes.map(e=>{
@@ -3166,24 +3181,28 @@ function getLabelFormation(id){
 
 }
 
-function openEtudianteModal(id=null){
+function openEtudianteModal(id=null,sourceId=''){
 
   const e=id
     ? DB.formations.etudiantes.find(x=>x.id===id)
     : null;
 
-  // Compatibilité avec les anciennes fiches qui n'avaient qu'un champ "nom"
-  let prenomExistant=e?.prenom||'';
-  let nomExistant=e?.nomFamille||'';
+  const source=sourceId && !id ? DB.formations.etudiantes.find(x=>x.id===sourceId) : null;
+  if(sourceId && !source) return;
+  const identite=e||source;
 
-  if(e && !prenomExistant && !nomExistant && e.nom){
-    const parties=e.nom.trim().split(/\s+/);
+  // Compatibilité avec les anciennes fiches qui n'avaient qu'un champ "nom"
+  let prenomExistant=identite?.prenom||'';
+  let nomExistant=identite?.nomFamille||'';
+
+  if(identite && !prenomExistant && !nomExistant && identite.nom){
+    const parties=identite.nom.trim().split(/\s+/);
     prenomExistant=parties.shift()||'';
     nomExistant=parties.join(' ');
   }
 
   document.getElementById('fModalTitle').textContent=
-    e ? 'Modifier étudiante' : 'Nouvelle étudiante';
+    e ? 'Modifier étudiante' : source ? 'Ajouter une formation' : 'Nouvelle étudiante';
 
   document.getElementById('fModalBody').innerHTML=`
 
@@ -3205,7 +3224,7 @@ function openEtudianteModal(id=null){
         <input
           type="text"
           id="fe-prenom"
-          value="${prenomExistant}"
+          value="${echapperFormation(prenomExistant)}"
           placeholder="Prénom"
         >
       </div>
@@ -3215,7 +3234,7 @@ function openEtudianteModal(id=null){
         <input
           type="text"
           id="fe-nom-famille"
-          value="${nomExistant}"
+          value="${echapperFormation(nomExistant)}"
           placeholder="Nom"
         >
       </div>
@@ -3229,7 +3248,7 @@ function openEtudianteModal(id=null){
         <input
           type="tel"
           id="fe-tel"
-          value="${e?.tel||''}"
+          value="${echapperFormation(identite?.tel||'')}"
         >
       </div>
 
@@ -3238,7 +3257,7 @@ function openEtudianteModal(id=null){
         <input
           type="email"
           id="fe-email"
-          value="${e?.email||''}"
+          value="${echapperFormation(identite?.email||'')}"
         >
       </div>
 
@@ -3554,6 +3573,7 @@ function openEtudianteModal(id=null){
   document
     .getElementById('formationModal')
     .dataset.editId=id||'';
+  document.getElementById('formationModal').dataset.sourceId=source?.id||'';
 
   document
     .getElementById('formationModal')
@@ -3847,7 +3867,26 @@ async function saveEtudiante(){
   btn.disabled=true;
   const operation=fileSuiviFormation.then(async()=>{
 
-  const editId=document.getElementById('formationModal').dataset.editId;
+  const {editId,sourceId}=document.getElementById('formationModal').dataset;
+  const source=sourceId ? DB.formations.etudiantes.find(x=>x.id===sourceId) : null;
+  const formation=document.getElementById('fe-type-formation')?.value||'';
+  const debut=document.getElementById('fe-date-formation')?.value||'';
+  const fin=document.getElementById('fe-date-fin-formation')?.value||'';
+  const eleveLieeId=source?.eleveLieeId||source?.id;
+  if(sourceId && (!source || !formation)){
+    btn.disabled=false;
+    toast(source ? '⚠ Choisis une formation.' : '⚠ La fiche d’origine est introuvable.');
+    return;
+  }
+  if(source && DB.formations.etudiantes.some(e=>
+    (e.eleveLieeId||e.id)===eleveLieeId &&
+    (e.formationTypeNormalise||e.formation)===formation &&
+    (e.dateFormation||'')===debut && (e.dateFinFormation||e.dateFormation||'')===(fin||debut)
+  )){
+    btn.disabled=false;
+    toast('⚠ Cette formation est déjà ajoutée pour ces dates.');
+    return;
+  }
   const prenom=
   document.getElementById('fe-prenom')
     ?.value
@@ -3873,10 +3912,11 @@ const nom=
   const existing=editId?DB.formations.etudiantes.find(x=>x.id===editId):null;
     const etu={
     ...existing,
-    adresseComplete: existing?.adresseComplete || '',
-    dateNaissance: existing?.dateNaissance || '',
-    lieuNaissance: existing?.lieuNaissance || '',
-    professionSituation: existing?.professionSituation || '',
+    ...(source ? {eleveLieeId} : {}),
+    adresseComplete: (existing||source)?.adresseComplete || '',
+    dateNaissance: (existing||source)?.dateNaissance || '',
+    lieuNaissance: (existing||source)?.lieuNaissance || '',
+    professionSituation: (existing||source)?.professionSituation || '',
 
     id:existing?.id||genId(),
     prenom,
@@ -3885,11 +3925,11 @@ nom,
     email:document.getElementById('fe-email')?.value?.trim()||'',
     tel:document.getElementById('fe-tel')?.value?.trim()||'',
     statut:document.getElementById('fe-statut')?.value||'Inscrite',
-    formation:document.getElementById('fe-type-formation')?.value||'',
-     dateFormation:document.getElementById('fe-date-formation')?.value||'',
-    dateFinFormation:document.getElementById('fe-date-fin-formation')?.value||'',
+    formation,
+    dateFormation:debut,
+    dateFinFormation:fin,
     lieu:document.getElementById('fe-lieu')?.value?.trim()||'',
-    formationTypeNormalise:document.getElementById('fe-type-formation')?.value||'',
+    formationTypeNormalise:formation,
     numeroCPF:
   document.getElementById('fe-fin-type')?.value==='cpf'
     ? document.getElementById('fe-num-cpf')?.value?.trim()||''
