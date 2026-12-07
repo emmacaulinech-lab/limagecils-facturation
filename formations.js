@@ -3045,6 +3045,21 @@ async function genererBulletinFormation(etudianteId){
 
   try {
 
+  if(etudiante.financement?.type==='cpf'){
+    const response=await fetch('documents/bulletin-candidature-rs7814.pdf');
+    if(!response.ok) throw new Error('PDF RS7814 introuvable');
+    const url=URL.createObjectURL(await response.blob());
+    const lien=document.createElement('a');
+    lien.href=url;
+    lien.download='Bulletin-candidature-RS7814.pdf';
+    document.body.appendChild(lien);
+    lien.click();
+    lien.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+    toast('✓ Bulletin RS7814 téléchargé');
+    return;
+  }
+
   const urlModele = 'https://emmacaulinech-lab.github.io/emma/documents/bulletin-candidature.pdf';
 
   const response = await fetch(urlModele);
@@ -4345,7 +4360,7 @@ function documentsMailFormation(e,type){
   const absent=nom=>({nom});
   if(type==='fin-formation')return [{nom:'Certificat de réalisation personnalisé',fichier:'certificat-realisation.pdf',genere:true,action:'certificat',bouton:'Créer le certificat de réalisation'}];
   if(type==='candidature') return [
-    {nom:'Bulletin de candidature',fichier:'bulletin-candidature.pdf',modele:true},
+    {nom:'Bulletin de candidature',fichier:e.financement?.type==='cpf'?'bulletin-candidature-rs7814.pdf':'bulletin-candidature.pdf',modele:true},
     absent('Grille d’analyse des besoins')
   ];
   const genere=(nom,modele,calibrages,action)=>modele&&calibrages[modele]
@@ -4404,7 +4419,7 @@ function ouvrirMailFormation(etudianteId,type){
     <h3>Pièces jointes à ajouter</h3><p class="f-mail-help">La messagerie s’ouvre avec le texte uniquement. Ajoute toi-même les fichiers avant l’envoi.</p>
     <div class="f-mail-documents">${mail.documents.map(doc=>`<div class="f-mail-document"><label><input type="checkbox"> <span>${esc(doc.nom)}</span></label>${doc.fichier?
       doc.genere?`<small>Joindre le PDF personnalisé téléchargé pour cette élève.</small><button type="button" class="btn bg bsm" data-generer="${doc.action}">${esc(doc.bouton||"Générer le PDF")}</button>`:
-      `<a href="https://emmacaulinech-lab.github.io/emma/documents/${encodeURIComponent(doc.fichier)}" target="_blank" rel="noopener">Ouvrir le bulletin à compléter</a>`:
+      `<a href="${doc.fichier==='bulletin-candidature-rs7814.pdf'?'documents/':'https://emmacaulinech-lab.github.io/emma/documents/'}${encodeURIComponent(doc.fichier)}" target="_blank" rel="noopener">Ouvrir le bulletin à compléter</a>`:
       `<small class="f-mail-warning">Document à ajouter : ${esc(doc.nom)}</small>`}</div>`).join('')}</div>
     ${mail.recuperer.length?`<h3>À récupérer auprès de l’élève</h3><ul>${mail.recuperer.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>`:''}
     <div class="fr"><label for="mailFormationMessage">Message modifiable</label><textarea id="mailFormationMessage" rows="17">${esc(mail.corps)}</textarea></div>
