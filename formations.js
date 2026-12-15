@@ -2675,7 +2675,7 @@ async function genererConvocationFormation(etudianteId){
       }
       centrer(pageProgramme,'Remise de votre attestation en fin de session.',190,13,gras,rose);
       const resultat=await pdf.save();
-      telechargerDocumentEmma(resultat,'Convocation-'+(donnees.nomComplet||donnees.prenom)+'-'+donnees.formationId+'.pdf');
+      telechargerDocumentEmma(resultat,'Convocation-'+(donnees.nomComplet||donnees.prenom)+'-'+donnees.formationId+(lashUp?'-9h30-17h':'')+'.pdf');
       if(await validerDocumentGenereFormation(etudianteId,'convocation_creee')) toast('✓ Convocation générée et suivi enregistré : '+donnees.prenom);
       return;
     }
