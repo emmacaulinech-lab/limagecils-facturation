@@ -2610,8 +2610,9 @@ async function genererConvocationFormation(etudianteId){
       const reference=CALIBRAGE_CONVOCATIONS_EMMA[modeleReference];
       const {pdf}=await chargerModeleEmma(modeleReference,reference.sha,2,'.pdf',reference.base);
       const [page,pageProgramme]=pdf.getPages();
-      const normal=await pdf.embedFont(PDFLib.StandardFonts.Helvetica);
-      const gras=await pdf.embedFont(PDFLib.StandardFonts.HelveticaBold);
+      const lashUp=donnees.formationId==='lashup';
+      const normal=await pdf.embedFont(lashUp?PDFLib.StandardFonts.TimesRoman:PDFLib.StandardFonts.Helvetica);
+      const gras=await pdf.embedFont(lashUp?PDFLib.StandardFonts.TimesRomanBold:PDFLib.StandardFonts.HelveticaBold);
       const rose=PDFLib.rgb(1,.40,.69);
       const noir=PDFLib.rgb(.12,.12,.14);
       const blanc=PDFLib.rgb(1,1,1);
@@ -2642,14 +2643,14 @@ async function genererConvocationFormation(etudianteId){
       pageProgramme.drawRectangle({x:40,y:105,width:515,height:720,color:blanc});
 
       page.drawText('Le : '+dateDocumentEmma(donnees.dateDocument,'Date').texte,{x:390,y:748,size:10,font:gras,color:noir});
-      centrer(page,'CONVOCATION',632,17,gras,rose);
+      centrer(page,'CONVOCATION',632,lashUp?21:17,gras,rose);
       centrer(page,'Formation « '+donnees.formationLabel+' »',610,12,gras,rose);
       centrer(page,'Bienvenue '+(donnees.prenom||donnees.nomComplet)+' !',580,13,gras,rose);
       page.drawLine({start:{x:47,y:560},end:{x:548,y:560},thickness:1,color:rose});
 
       let y=535;
       page.drawText('VOTRE SESSION', {x:48,y,size:12,font:gras,color:noir});y-=23;
-      y=paragraphes(page,(donnees.dateDebut===donnees.dateFin?'Date : '+donnees.dateDebut:'Dates : du '+donnees.dateDebut+' au '+donnees.dateFin)+'\nHoraires : '+infos.horaires+'\nLieu : '+(donnees.lieu||'LIMAGE SCHOOL'),48,y,495,10.5,normal,noir,15)-4;
+      y=paragraphes(page,((lashUp||donnees.dateDebut===donnees.dateFin)?'Date : '+donnees.dateDebut:'Dates : du '+donnees.dateDebut+' au '+donnees.dateFin)+'\nHoraires : '+infos.horaires+'\nLieu : '+(donnees.lieu||'LIMAGE SCHOOL'),48,y,495,10.5,normal,noir,15)-4;
       page.drawText('EXERCICES ET MODÈLES', {x:48,y,size:12,font:gras,color:noir});y-=22;
       y=paragraphes(page,infos.modeles,48,y,495,10.5,normal,noir,15)-5;
       const texteGiulia='Si vous venez de loin ou ne pouvez pas amener vos modèles, nous pouvons nous charger de les trouver. Giulia vous contactera pour organiser leur planning.';
@@ -4103,7 +4104,7 @@ const INFOS_FORMATIONS_PERSO={
     ]
   },
   'lashup':{
-    "horaires": "1 journée, de 9h30 à 15h30. Petit groupe de 5 personnes maximum.",
+    "horaires": "1 journée, de 9 h 30 à 17 h. Petit groupe de 5 personnes maximum.",
     "modeles": "2 modèles d’entraînement, prévus à 13h et à 15h.",
     "programme": "Diagnostic : analyser les cils naturels, adapter le protocole à la cliente et préparer le poste dans le respect de l’hygiène, de la désinfection et de la sécurité.\nTechnique : appliquer le baume, réaliser le rehaussement, maîtriser les temps de pose, puis effectuer la teinture et le soin. Contrôler le résultat, éviter les erreurs courantes et transmettre les conseils d’entretien.\nBusiness : calculer et valoriser le prix, présenter la prestation et l’intégrer à sa carte de soins.\nCréation de contenu : photographier et filmer les avant/après, puis mettre en valeur le résultat sur Instagram et TikTok.",
     "competences": [
